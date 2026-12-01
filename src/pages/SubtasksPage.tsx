@@ -250,7 +250,7 @@ export const SubtasksPage: React.FC = () => {
   const [search, setSearch] = usePersistentState('subtasks:search', '');
   const [statusFilter, setStatusFilter] = usePersistentState('subtasks:status', 'active');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [progressSubtask, setProgressSubtask] = useState<Subtask | null>(null);
+  const [progressSubtask, setProgressSubtask] = useState<Action | null>(null);
   const [deleteSubtaskId, setDeleteSubtaskId] = useState<string | null>(null);
   const [archiveSubtask, setArchiveSubtask] = useState<{ id: string; title: string; isArchived: boolean } | null>(null);
 
@@ -414,7 +414,7 @@ export const SubtasksPage: React.FC = () => {
     return params.toString();
   };
 
-  const { data: subtasksData, isLoading, refetch } = useQuery<{ results: Subtask[], count: number }>({
+  const { data: subtasksData, isLoading, refetch } = useQuery<{ results: Action[], count: number }>({
     queryKey: ['subtasks', activeTab, user?.id, search, statusFilter, page, advancedFilters, urlFilter],
     queryFn: async () => {
       const res = await api.get(`/tasks/v1/subtasks-list/?${buildQuery()}`);
@@ -670,7 +670,7 @@ export const SubtasksPage: React.FC = () => {
                 </SortableContext>
               </DndContext>
               <tbody>
-                {filteredSubtasks.map((subtask: Subtask) => (
+                {filteredSubtasks.map((subtask: Action) => (
                   <tr key={subtask.id} className="hover-row" style={{ cursor: 'pointer' }} onClick={() => navigate(`/subtasks/view/${subtask.id}`)}>
                     {columns.map((col) => {
                       switch (col.id) {
@@ -854,7 +854,7 @@ export const SubtasksPage: React.FC = () => {
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={sortedSubtasks.map((t: any) => t.id)} strategy={rectSortingStrategy}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px', paddingBottom: '20px' }}>
-                {sortedSubtasks.map((subtask: Subtask, index: number) => (
+                {sortedSubtasks.map((subtask: Action, index: number) => (
                   <SortableSubtaskTile
                     key={subtask.id}
                     subtask={subtask}

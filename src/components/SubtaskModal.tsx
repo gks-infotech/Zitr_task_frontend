@@ -1253,7 +1253,7 @@ export const SubtaskModal: React.FC<SubtaskModalProps> = ({ isOpen, onClose, onS
                   </div>
                 )}
 
-                {viewOnly && action && (
+                {viewOnly && subtask && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0', marginTop: 16 }}>
                     <div>
                       <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Total Actual Hours</div>

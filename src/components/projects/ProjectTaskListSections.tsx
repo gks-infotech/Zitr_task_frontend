@@ -25,7 +25,8 @@ export type TaskRowHandlers = {
   openDropdownId: string | null;
   setOpenDropdownId: (id: string | null) => void;
   setProgressTask: (t: any) => void;
-  setProgressAction: (s: any) => void;
+  /** Progress updater for nested action items (API: subtasks). */
+  setProgressSubtask: (s: any) => void;
   setDeletingTaskId: (id: string | null) => void;
   expandedTasks: Record<string, boolean>;
   setExpandedTasks: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
