@@ -1,0 +1,250 @@
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <FloatingInput name="title" label="Task Title" value={formData.title} onChange={handleInputChange} required={true} />
+                  <FloatingInput name="task_code" label="Task Code (Auto-generated)" value={formData.task_code} onChange={handleInputChange} disabled={true} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <SearchableSelect label="Project" options={projects.map((p: any) => ({ id: p.id, label: p.name }))} value={formData.project} onChange={(val) => setFormData({ ...formData, project: val, stage_instance: '' })} required={true} />
+                  <SearchableSelect label="Stage (Optional)" options={stages.map((s: any) => ({ id: s.id, label: s.name }))} value={formData.stage_instance} onChange={(val) => setFormData({ ...formData, stage_instance: val })} disabled={stages.length === 0} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <FloatingInput name="task_type" label="Task Type" value={formData.task_type} onChange={handleInputChange} isSelect={true} required={true} options={[{ value: 'ad_hoc', label: 'Ad-hoc Task' }, { value: 'predefined', label: 'Predefined Task' }]} />
+                  <SearchableSelect label="Assigned Employee" options={users.map((u: any) => ({ id: u.id, label: u.full_name || u.email }))} value={formData.assignee} onChange={(val) => setFormData({ ...formData, assignee: val })} required={true} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <SearchableSelect label="Secondary Assignee" options={users.map((u: any) => ({ id: u.id, label: u.full_name || u.email }))} value={formData.secondary_assignee} onChange={(val) => setFormData({ ...formData, secondary_assignee: val })} />
+                  <div>
+                    <SearchableSelect label="Reviewer" options={users.map((u: any) => ({ id: u.id, label: u.full_name || u.email }))} value={formData.reviewer} onChange={(val) => setFormData({ ...formData, reviewer: val })} />
+                    {formData.assignee && formData.reviewer && formData.assignee === formData.reviewer && (
+                      <div style={{ fontSize: 12, color: '#EAB308', marginTop: 5, display: 'flex', gap: 5 }}>
+                        <AlertCircle size={13} style={{ flexShrink: 0 }} /> Assignee and Reviewer are the same person.
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
+                  <FloatingInput name="priority" label="Priority" value={formData.priority} onChange={handleInputChange} isSelect={true} required={true} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'critical', label: 'Critical' }]} />
+                  <FloatingInput name="planned_start_date" label="Start Date" value={formData.planned_start_date} onChange={handleInputChange} type="date" required={true} errorMsg={dateErrors.planned_start_date} />
+                  <FloatingInput name="due_date" label="Due Date" value={formData.due_date} onChange={handleInputChange} type="date" required={true} disabled={true} errorMsg={dateErrors.due_date} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 16 }}>
+                  <FloatingInput name="estimated_hours" label="Est. Hours" value={formData.estimated_hours} onChange={handleInputChange} type="number" />
+                  <FloatingInput name="recommended_hours" label="Rec. Hours" value={formData.recommended_hours} onChange={handleInputChange} type="number" />
+                  <FloatingInput name="completion_percentage" label="Completion %" value={formData.completion_percentage} onChange={handleInputChange} type="number" min="0" max="100" />
+                  <FloatingInput name="status" label="Status" value={formData.status} onChange={handleInputChange} isSelect={true} required={true} options={[
+                    { value: 'created', label: 'Created' },
+                    { value: 'in_progress', label: 'In Progress' },
+                    { value: 'on_hold', label: 'On Hold' },
+                    { value: 'blocked', label: 'Blocked' },
+                    { value: 'waiting_for_client', label: 'Waiting for Client' },
+                    { value: 'completed', label: 'Completed' },
+                    { value: 'cancelled', label: 'Cancelled' },
+                    ...(formData.status === 'under_review' ? [{ value: 'under_review', label: 'Under Review' }] : []),
+                    ...(formData.status === 'revision_needed' ? [{ value: 'revision_needed', label: 'Revision Needed' }] : []),
+                  ]} />
+                </div>
+                {!isCompleted && (
+                  <div style={{ background: '#FFFBEB', padding: 16, borderRadius: 12, border: '1px solid #FDE68A', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                    <FloatingInput name="reschedule_date" label="Reschedule To (New Due Date)" value={formData.reschedule_date} onChange={handleInputChange} type="date" errorMsg={dateErrors.reschedule_date} />
+                    {(isChangingDueDate || (!!formData.reschedule_date && formData.reschedule_date !== formData.due_date)) && (
+                      <FloatingInput name="reschedule_comment" label="Reason for Reschedule" value={formData.reschedule_comment} onChange={handleInputChange} required={true} asTextarea={true} />
+                    )}
+                  </div>
+                )}
+                <FloatingInput name="description" label="Description (Optional)" value={formData.description} onChange={handleInputChange} asTextarea={true} />
+
+                {/* â”€â”€ Recurring Task UI â”€â”€ */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 0', borderTop: '1px solid #f1f5f9', marginTop: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
+                    <div style={{ fontWeight: 600, color: '#334155' }}>Recurring Task</div>
+                    <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
+                      <input
+                        type="checkbox"
+                        checked={formData.is_recurring}
+                        onChange={e => setFormData({ ...formData, is_recurring: e.target.checked })}
+                        style={{ opacity: 0, width: 0, height: 0 }}
+                      />
+                      <span style={{
+                        position: 'absolute', cursor: 'pointer',
+                        top: 0, left: 0, right: 0, bottom: 0,
+                        backgroundColor: formData.is_recurring ? '#10B981' : '#cbd5e1',
+                        transition: '.4s', borderRadius: '24px'
+                      }}>
+                        <span style={{
+                          position: 'absolute', content: '""', height: '18px', width: '18px',
+                          left: formData.is_recurring ? '22px' : '4px', bottom: '3px',
+                          backgroundColor: '#fff', transition: '.4s', borderRadius: '50%'
+                        }}></span>
+                      </span>
+                    </label>
+                    <div style={{ fontSize: 13, color: '#64748b' }}>Turn on to configure recurrence</div>
+                  </div>
+                </div>
+
+                {formData.is_recurring && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: 16 }}>
+                    <h4 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#0f172a' }}>Recurrence Settings</h4>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', alignItems: 'start' }}>
+                      <SearchableSelect
+                        label="Repeat Frequency"
+                        options={[
+                          { id: 'daily', label: 'Daily' },
+                          { id: 'weekly', label: 'Weekly' },
+                          { id: 'monthly', label: 'Monthly' },
+                          { id: 'custom', label: 'Custom Interval' },
+                        ]}
+                        value={formData.repeat_type}
+                        onChange={v => setFormData({ ...formData, repeat_type: v })}
+                      />
+
+                      <SearchableSelect
+                        label="Status"
+                        options={[
+                          { id: 'active', label: 'Active' },
+                          { id: 'paused', label: 'Paused' },
+                          { id: 'ended', label: 'Ended' },
+                        ]}
+                        value={formData.recurring_status}
+                        onChange={v => setFormData({ ...formData, recurring_status: v })}
+                      />
+                    </div>
+
+                    {formData.repeat_type === 'custom' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: 16 }}>
+                        <FloatingInput
+                          name="custom_interval"
+                          label="Interval"
+                          type="number"
+                          value={formData.custom_interval}
+                          onChange={handleInputChange}
+                        />
+                        <SearchableSelect
+                          label="Unit"
+                          options={[
+                            { id: 'days', label: 'Days' },
+                            { id: 'weeks', label: 'Weeks' },
+                            { id: 'months', label: 'Months' },
+                          ]}
+                          value={formData.custom_interval_unit}
+                          onChange={v => setFormData({ ...formData, custom_interval_unit: v })}
+                        />
+                      </div>
+                    )}
+
+                    {formData.repeat_type === 'monthly' && (
+                      <div style={{ marginTop: 16 }}>
+                        <label style={{ fontSize: 12, color: '#64748b', marginBottom: 8, display: 'block' }}>Repeat On Dates</label>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 }}>
+                          {Array.from({ length: 31 }, (_, i) => i + 1).map(date => {
+                            const daysArr = Array.isArray(formData.days_of_month) ? formData.days_of_month : [];
+                            const isSelected = daysArr.includes(date);
+                            return (
+                              <div
+                                key={date}
+                                onClick={() => {
+                                  if (isSelected) {
+                                    setFormData({ ...formData, days_of_month: daysArr.filter((d: number) => d !== date) });
+                                  } else {
+                                    setFormData({ ...formData, days_of_month: [...daysArr, date] });
+                                  }
+                                }}
+                                style={{
+                                  padding: '8px', textAlign: 'center', fontSize: 13, borderRadius: 6,
+                                  background: isSelected ? '#10B981' : '#f8fafc',
+                                  color: isSelected ? '#fff' : '#64748b',
+                                  border: `1px solid ${isSelected ? '#10B981' : '#e2e8f0'}`,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                {date}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {formData.repeat_type === 'weekly' && (
+                      <div style={{ marginTop: 16 }}>
+                        <label style={{ fontSize: 12, color: '#64748b', marginBottom: 8, display: 'block' }}>Repeat On Days</label>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, idx) => {
+                            const daysArr = Array.isArray(formData.days_of_week) ? formData.days_of_week : [];
+                            const isSelected = daysArr.includes(idx);
+                            return (
+                              <div
+                                key={day}
+                                onClick={() => {
+                                  if (isSelected) {
+                                    setFormData({ ...formData, days_of_week: daysArr.filter((d: number) => d !== idx) });
+                                  } else {
+                                    setFormData({ ...formData, days_of_week: [...daysArr, idx] });
+                                  }
+                                }}
+                                style={{
+                                  padding: '6px 12px', fontSize: 13, borderRadius: 20, cursor: 'pointer',
+                                  background: isSelected ? '#10B981' : '#fff',
+                                  color: isSelected ? '#fff' : '#64748b',
+                                  border: `1px solid ${isSelected ? '#10B981' : '#e2e8f0'}`,
+                                }}
+                              >
+                                {day}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ borderTop: '1px solid #e2e8f0', margin: '8px 0' }}></div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        <label style={{ fontSize: 12, color: '#64748b', margin: 0, display: 'block' }}>End Condition</label>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {[
+                            { id: 'never', label: 'Never' },
+                            { id: 'after_n', label: 'After X Occurrences' },
+                            { id: 'on_date', label: 'On Date' }
+                          ].map(opt => (
+                            <label key={opt.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#334155', cursor: 'pointer' }}>
+                              <input
+                                type="radio"
+                                name="end_type"
+                                value={opt.id}
+                                checked={formData.end_type === opt.id}
+                                onChange={e => setFormData({ ...formData, end_type: e.target.value })}
+                                style={{ accentColor: '#10B981' }}
+                              />
+                              {opt.label}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        {formData.end_type === 'after_n' && (
+                          <FloatingInput
+                            name="end_after_count"
+                            label="Occurrences Count"
+                            type="number"
+                            value={formData.end_after_count}
+                            onChange={handleInputChange}
+                          />
+                        )}
+                        {formData.end_type === 'on_date' && (
+                          <FloatingInput
+                            name="end_on_date"
+                            label="End On Date"
+                            type="date"
+                            value={formData.end_on_date}
+                            onChange={handleInputChange}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {/* â”€â”€ End Recurring Task UI â”€â”€ */}
+              </div>

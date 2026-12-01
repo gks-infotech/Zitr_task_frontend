@@ -1,0 +1,13 @@
+{
+  "package": "Coco AI Assistant - Revised Motion",
+  "version": "3.0.0",
+  "group_reference_runtime": false,
+  "single_pose_runtime": true,
+  "frame_sequence_runtime": true,
+  "viewport_locked": true,
+  "page_scroll": false,
+  "remove_old_static_coco": true,
+  "anchor": "Ask AI Anything DOM rect",
+  "landscape_untouched": true,
+  "reference_sha256": "127e907ec764545d997811a6fedf8d79c738191d37048521a5c78b382632a0ba"
+}

@@ -1,0 +1,29 @@
+# Zitr Task Frontend — .gitignore
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment — local .env stays on disk; never commit secrets or env templates
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Testing
+coverage/
+.playwright/
+
+# Local agent specs (not committed)
+specs/

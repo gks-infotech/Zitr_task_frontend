@@ -1,0 +1,258 @@
+.pendulum-hero {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  user-select: none;
+  /* Same gradient as sidebar (--sidebar-bg) */
+  background: linear-gradient(180deg, #0A2F28 0%, #0D463A 42%, #146B55 78%, #1A7A5E 100%);
+}
+
+/* Soft depth on top of the sidebar gradient — no flat black fill */
+.pendulum-hero__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(11, 55, 46, 0.35), transparent 55%),
+    radial-gradient(ellipse at 50% 100%, rgba(5, 150, 105, 0.12), transparent 50%);
+}
+
+.pendulum-hero__content {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 92%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 120px 16px 180px;
+  pointer-events: none;
+}
+
+.pendulum-hero__eyebrow {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.pendulum-hero__headline-stack,
+.pendulum-hero__sub-stack {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.pendulum-hero__headline-stack {
+  min-height: 1.2em;
+}
+
+.pendulum-hero__sub-stack {
+  margin-top: 16px;
+  min-height: 2.9em;
+  width: min(34ch, 100%);
+}
+
+.pendulum-hero__headline {
+  margin: 0;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  font-variant-ligatures: none;
+}
+
+.pendulum-hero__headline--layer,
+.pendulum-hero__sub--layer {
+  grid-area: 1 / 1;
+  /* Same box for both layers so the angled cord clip lines up */
+  width: 100%;
+  justify-self: stretch;
+  justify-content: center;
+  text-align: center;
+  opacity: 1;
+  will-change: clip-path;
+  backface-visibility: hidden;
+}
+
+.pendulum-hero__sub,
+.pendulum-hero__status {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.pendulum-hero__status {
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.pendulum-hero__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  /* No perspective — keeps the ±47° swing true to screen */
+}
+
+.pendulum-hero__arm {
+  position: absolute;
+  top: -2%;
+  left: 50%;
+  width: 4px;
+  height: min(94vh, 860px);
+  max-height: calc(100% + 2%);
+  transform-origin: 50% 0;
+  margin-left: -2px;
+  will-change: transform;
+  transform: rotate(0deg);
+}
+
+.pendulum-hero__cord {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 84%;
+  margin-left: -1px;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.95) 0%,
+    rgba(30, 41, 59, 0.9) 40%,
+    rgba(71, 85, 105, 0.75) 100%
+  );
+  border-radius: 999px;
+  box-shadow: 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.pendulum-hero__tile {
+  position: absolute;
+  top: 82%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  margin-left: -36px;
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.28), transparent 40%),
+    linear-gradient(165deg, #111827 0%, #020617 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 22px 40px rgba(0, 0, 0, 0.5),
+    0 8px 16px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  will-change: opacity;
+}
+
+.pendulum-hero__tile-shine {
+  position: absolute;
+  inset: -50% -30%;
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.38) 48%,
+    transparent 64%
+  );
+  animation: pendulum-shine 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pendulum-shine {
+  0%, 100% { transform: translateX(-20%) rotate(10deg); opacity: 0.3; }
+  50% { transform: translateX(22%) rotate(10deg); opacity: 0.75; }
+}
+
+.pendulum-hero__bob-letter {
+  position: relative;
+  z-index: 1;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  will-change: opacity;
+}
+
+.pendulum-hero--compact {
+  position: relative;
+  inset: auto;
+  width: min(420px, 92vw);
+  min-height: 320px;
+  border-radius: 20px;
+  margin: 0 auto 18px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+}
+
+.pendulum-hero--compact .pendulum-hero__content {
+  padding: 64px 12px 140px;
+}
+
+.pendulum-hero--compact .pendulum-hero__headline {
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+}
+
+.pendulum-hero--compact .pendulum-hero__arm {
+  height: 96%;
+  max-height: none;
+}
+
+.pendulum-hero--compact .pendulum-hero__cord {
+  height: 78%;
+}
+
+.pendulum-hero--compact .pendulum-hero__tile {
+  top: 76%;
+  width: 56px;
+  height: 56px;
+  margin-left: -28px;
+  border-radius: 14px;
+}
+
+.pendulum-hero--compact .pendulum-hero__bob-letter {
+  font-size: 26px;
+}
+
+@media (max-width: 900px) {
+  .pendulum-hero__content {
+    padding: 96px 16px 160px;
+  }
+  .pendulum-hero__arm {
+    height: min(88vh, 700px);
+  }
+  .pendulum-hero__cord {
+    height: 80%;
+  }
+  .pendulum-hero__tile {
+    top: 78%;
+    width: 64px;
+    height: 64px;
+    margin-left: -32px;
+  }
+  .pendulum-hero__bob-letter {
+    font-size: 30px;
+  }
+}
