@@ -32,6 +32,12 @@ import { canModifyTask } from '../utils/canModifyTask';
 import PermissionGate from '../lib/permissions/PermissionGate';
 import { usePermission } from '../hooks/usePermission';
 import { TASK_IN_PROGRESS_STATUS_PARAM } from '../lib/taskStatus';
+import {
+  normalizeListResponse,
+  isSoftListFailure,
+  emptyListPage,
+  clearStaleBranchSelection,
+} from '../lib/listQuery';
 
 interface Task {
   id: string;
@@ -664,7 +670,7 @@ export const TasksPage: React.FC<TasksPageProps> = ({ hideHeader, hideWrapper, f
     staleTime: 60_000,
   });
 
-  const { data: tasksData, isLoading, isFetching, isError, refetch } = useQuery<{ results: Task[], count: number }>({
+  const { data: tasksData, isLoading, isFetching, isError, refetch, error: tasksError } = useQuery<{ results: Task[], count: number }>({
     queryKey: ['tasks', search, statusFilter, urlFilter, quickTab, page, forceAssignee, advancedFilters, activeBranchId, user?.id, weekRange.start],
     queryFn: async ({ queryKey: qk }) => {
       // Read tab/page from the query key so tab switches never use a stale closure.
@@ -674,7 +680,7 @@ export const TasksPage: React.FC<TasksPageProps> = ({ hideHeader, hideWrapper, f
         const params = new URLSearchParams(buildQuery({ page: pageNum, tab: tabFromKey }));
         params.set('include_subtasks', 'true');
         const res = await api.get(`/tasks/v1/tasks-list/?${params}`);
-        return res.data as { results: Task[]; count: number };
+        return normalizeListResponse<Task>(res.data);
       };
 
       try {
@@ -691,6 +697,11 @@ export const TasksPage: React.FC<TasksPageProps> = ({ hideHeader, hideWrapper, f
         if (err?.response?.status === 404 && pageFromKey !== 1) {
           setPage(1);
           return await fetchPage(1);
+        }
+        // Live: stale branch / soft 403 → empty list, not "Could not load"
+        if (isSoftListFailure(err)) {
+          clearStaleBranchSelection(err);
+          return emptyListPage<Task>();
         }
         throw err;
       }
@@ -963,16 +974,24 @@ export const TasksPage: React.FC<TasksPageProps> = ({ hideHeader, hideWrapper, f
           <div style={{ padding: 40, textAlign: 'center' }}>Loading tasks...</div>
         ) : isError && !tasksData ? (
           <div className="empty-state" style={{ padding: 40 }}>
-            <h3 className="empty-state-title">Could not load tasks</h3>
-            <p className="empty-state-desc">Something went wrong fetching the task list.</p>
+            <h3 className="empty-state-title">No Task Found</h3>
+            <p className="empty-state-desc">
+              {(tasksError as any)?.message?.includes('Network')
+                ? 'Unable to reach the server. Check your connection and try again.'
+                : 'Something went wrong fetching the task list.'}
+            </p>
             <button type="button" className="btn btn-primary" onClick={() => refetch()} style={{ marginTop: 12 }}>
               Retry
             </button>
           </div>
         ) : filteredTasks.length === 0 ? (
           <div className="empty-state" style={{ padding: 40 }}>
-            <h3 className="empty-state-title">No tasks found</h3>
-            <p className="empty-state-desc">You don't have any tasks matching this filter.</p>
+            <h3 className="empty-state-title">No Task Found</h3>
+            <p className="empty-state-desc">
+              {search || statusFilter !== 'active' || urlFilter || quickTab !== 'all'
+                ? 'No tasks match the current filters.'
+                : 'There are no tasks yet.'}
+            </p>
           </div>
         ) : viewMode === 'table' ? (
           <div
@@ -1363,7 +1382,7 @@ export const TasksPage: React.FC<TasksPageProps> = ({ hideHeader, hideWrapper, f
             setSearchParams(newParams, { replace: true });
           }
         }} 
-        onSuccess={() => refetch()} 
+        onSuccess={() => { setPage(1); refetch(); }}
         task={editTask || undefined}
         viewOnly={false}
       />

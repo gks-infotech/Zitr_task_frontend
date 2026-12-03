@@ -16,6 +16,12 @@ import { useUserTableColumns } from '../hooks/useUserTableColumns';
 import { useResizableTableColumns, ResizableTh } from '../hooks/useResizableTableColumns';
 import { DEFAULT_TABLE_COLUMNS } from '../lib/tableColumns';
 import CreateEmployeeModal from '../components/CreateEmployeeModal';
+import {
+  normalizeListResponse,
+  isSoftListFailure,
+  emptyListPage,
+  clearStaleBranchSelection,
+} from '../lib/listQuery';
 
 interface UserItem {
   id: string;
@@ -41,7 +47,7 @@ interface UserItem {
 export const TempUsersPage: React.FC = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { user, permissions } = useAuth();
+  const { user, permissions, activeBranchId } = useAuth();
   
   const canManageUserPermissions = hasCode(
     permissions,
@@ -91,7 +97,7 @@ export const TempUsersPage: React.FC = () => {
   });
 
   const { data: summary } = useQuery({
-    queryKey: ['users-summary'],
+    queryKey: ['users-summary', activeBranchId ?? 'all'],
     queryFn: async () => (await api.get('/users/summary/')).data as {
       total: number;
       active: number;
@@ -108,7 +114,8 @@ export const TempUsersPage: React.FC = () => {
     isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['users', appliedSearch, roleFilter, statusFilter],
+    // Include activeBranchId so multi-branch servers refetch after unit switch / create.
+    queryKey: ['users', activeBranchId ?? 'all', appliedSearch, roleFilter, statusFilter],
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => {
       const params: Record<string, string> = { page: String(pageParam) };
@@ -116,11 +123,16 @@ export const TempUsersPage: React.FC = () => {
       if (roleFilter !== 'all') params.role = roleFilter;
       if (statusFilter === 'active') params.is_active = 'true';
       if (statusFilter === 'inactive') params.is_active = 'false';
-      const res = await api.get('/users/', { params });
-      if (Array.isArray(res.data)) {
-        return { results: res.data as UserItem[], count: res.data.length, next: null as string | null };
+      try {
+        const res = await api.get('/users/', { params });
+        return normalizeListResponse<UserItem>(res.data);
+      } catch (err) {
+        if (isSoftListFailure(err)) {
+          clearStaleBranchSelection(err);
+          return emptyListPage<UserItem>();
+        }
+        throw err;
       }
-      return res.data as { results: UserItem[]; count: number; next: string | null };
     },
     getNextPageParam: (lastPage, allPages) => {
       if (!lastPage?.next) return undefined;
@@ -335,12 +347,27 @@ export const TempUsersPage: React.FC = () => {
         {/* Users Table */}
         {isLoading ? (
           <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>Loading users...</div>
-        ) : isError ? (
-          <div style={{ padding: 40, textAlign: 'center', color: '#ef4444' }}>Failed to load users.</div>
+        ) : isError && users.length === 0 ? (
+          <div className="empty-state" style={{ padding: 60 }}>
+            <h3 className="empty-state-title">No User Found</h3>
+            <p className="empty-state-desc">Unable to load users. Check your connection and try again.</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ marginTop: 12 }}
+              onClick={() => queryClient.refetchQueries({ queryKey: ['users'] })}
+            >
+              Retry
+            </button>
+          </div>
         ) : users.length === 0 ? (
           <div className="empty-state" style={{ padding: 60 }}>
-            <h3 className="empty-state-title">No users found</h3>
-            <p className="empty-state-desc">There are no user accounts matching your search filters.</p>
+            <h3 className="empty-state-title">No User Found</h3>
+            <p className="empty-state-desc">
+              {appliedSearch || roleFilter !== 'all' || statusFilter !== 'active'
+                ? 'No users match the current filters.'
+                : 'There are no users yet.'}
+            </p>
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
@@ -469,9 +496,12 @@ export const TempUsersPage: React.FC = () => {
       <CreateEmployeeModal
         open={isCreateEmployeeOpen}
         onClose={() => setIsCreateEmployeeOpen(false)}
-        onCreated={() => {
-          queryClient.invalidateQueries({ queryKey: ['users'] });
-          queryClient.invalidateQueries({ queryKey: ['users-summary'] });
+        onCreated={async () => {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['users'] }),
+            queryClient.invalidateQueries({ queryKey: ['users-summary'] }),
+          ]);
+          await queryClient.refetchQueries({ queryKey: ['users'] });
         }}
       />
 

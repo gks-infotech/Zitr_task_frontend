@@ -3,6 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
+import {
+  normalizeListResponse,
+  isSoftListFailure,
+  emptyListPage,
+  clearStaleBranchSelection,
+} from '../lib/listQuery';
 import toast from 'react-hot-toast';
 import {
   Search, Filter, CheckCircle2, XCircle, Clock,
@@ -330,8 +336,16 @@ const ReviewsPage: React.FC = () => {
       const endpoint = viewMode === 'mine'
         ? '/reviews/v1/review-my-reviews/'
         : '/reviews/v1/reviews-list/';
-      const res = await api.get(endpoint, { params });
-      return res.data;
+      try {
+        const res = await api.get(endpoint, { params });
+        return normalizeListResponse<Review>(res.data);
+      } catch (err) {
+        if (isSoftListFailure(err)) {
+          clearStaleBranchSelection(err);
+          return emptyListPage<Review>();
+        }
+        throw err;
+      }
     },
     staleTime: 10000,
   });
@@ -515,12 +529,11 @@ const ReviewsPage: React.FC = () => {
           <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 14 }}>Loading reviews…</div>
         ) : reviews.length === 0 ? (
           <div className="empty-state" style={{ padding: 56 }}>
-            <div style={{ fontSize: 36, marginBottom: 12 }}>🔍</div>
-            <h3 className="empty-state-title">No reviews found</h3>
+            <h3 className="empty-state-title">No Review Found</h3>
             <p className="empty-state-desc">
               {viewMode === 'mine'
                 ? 'You have no reviews assigned to you.'
-                : 'No reviews match your current filters.'}
+                : 'No reviews match the current filters.'}
             </p>
           </div>
         ) : (

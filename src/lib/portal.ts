@@ -34,8 +34,16 @@ export const PORTAL_API_URL =
   readEnv('VITE_PORTAL_API_URL')
   || (isBrowserLocalhost ? LOCAL_PORTAL_API_URL : PRODUCTION_PORTAL_API_URL);
 
-const ERP_AUTH_MODE = (import.meta.env.VITE_ERP_AUTH_MODE || 'integrated').toLowerCase();
+const ERP_AUTH_MODE = (import.meta.env.VITE_ERP_AUTH_MODE || 'standalone').toLowerCase();
 export const isErpIntegrated = ERP_AUTH_MODE === 'integrated';
+/** When true, UI hides local login and forces portal entry (future SSO-only). */
+export const ssoEnforceOnly =
+  String(import.meta.env.VITE_SSO_ENFORCE_ONLY || '').toLowerCase() === 'true'
+  || isErpIntegrated;
+/** Local company schema used while SSO portal is not connected. */
+export const STANDALONE_SCHEMA_NAME =
+  (import.meta.env.VITE_TENANT_SCHEMA as string | undefined)?.trim()
+  || 'club';
 export const AUTH_SOURCE_KEY = 'auth_source';
 
 export function configuredPortalUrl(): string {

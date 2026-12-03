@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
+import {
+  normalizeListResponse,
+  isSoftListFailure,
+  emptyListPage,
+  clearStaleBranchSelection,
+} from '../lib/listQuery';
 
 /** Canonical cache key for GET /users/ (branch-scoped). */
 export function usersQueryKey(activeBranchId: string | null | undefined) {
@@ -8,11 +14,7 @@ export function usersQueryKey(activeBranchId: string | null | undefined) {
 }
 
 export function normalizeUsersResponse(data: unknown): any[] {
-  if (Array.isArray(data)) return data;
-  if (data && typeof data === 'object' && Array.isArray((data as any).results)) {
-    return (data as any).results;
-  }
-  return [];
+  return normalizeListResponse(data).results;
 }
 
 /**
@@ -26,18 +28,25 @@ export function useUsersQuery(options?: { enabled?: boolean; activeOnly?: boolea
   const query = useQuery({
     queryKey: usersQueryKey(activeBranchId),
     queryFn: async () => {
-      const results: unknown[] = [];
-      let page = 1;
-      let next: string | null = 'start';
-      while (next && page <= 20) {
-        const res = await api.get('/users/', { params: { page: String(page), page_size: '200' } });
-        if (Array.isArray(res.data)) return res.data;
-        const body = res.data as { results?: unknown[]; next?: string | null };
-        results.push(...(body.results || []));
-        next = body.next || null;
-        page += 1;
+      try {
+        const results: unknown[] = [];
+        let page = 1;
+        let next: string | null = 'start';
+        while (next && page <= 20) {
+          const res = await api.get('/users/', { params: { page: String(page), page_size: '200' } });
+          const body = normalizeListResponse(res.data);
+          results.push(...body.results);
+          next = body.next || null;
+          page += 1;
+        }
+        return { results, count: results.length, next: null };
+      } catch (err) {
+        if (isSoftListFailure(err)) {
+          clearStaleBranchSelection(err);
+          return emptyListPage();
+        }
+        throw err;
       }
-      return { results, count: results.length, next: null };
     },
     enabled,
     staleTime: 5 * 60_000,

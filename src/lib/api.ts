@@ -3,6 +3,7 @@ import {
   AUTH_SOURCE_KEY,
   isErpIntegrated,
   PORTAL_API_URL,
+  STANDALONE_SCHEMA_NAME,
   tenantPortalLoginUrl,
 } from './portal';
 import { beginCentralLogout, clearCentralLogout, isCentralLogoutInProgress } from './centralLogout';
@@ -31,6 +32,10 @@ api.interceptors.request.use((config) => {
   const branchId = sessionStorage.getItem('active_branch_id');
   if (branchId) {
     config.headers['X-Branch-Id'] = branchId;
+  }
+  // Standalone schema tenancy: pin requests to the local company schema until SSO is enforced.
+  if (!isErpIntegrated && STANDALONE_SCHEMA_NAME) {
+    config.headers['X-Tenant-Schema'] = STANDALONE_SCHEMA_NAME;
   }
   // Set JSON content-type only when NOT sending FormData (file uploads).
   // When FormData is the body, let Axios auto-set multipart/form-data with boundary.

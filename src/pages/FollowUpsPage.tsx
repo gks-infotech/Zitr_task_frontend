@@ -3,6 +3,12 @@ import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import {
+  normalizeListResponse,
+  isSoftListFailure,
+  emptyListPage,
+  clearStaleBranchSelection,
+} from '../lib/listQuery';
 import toast from 'react-hot-toast';
 import {
   Plus, Search, Filter, AlertCircle, Clock, CheckCircle2,
@@ -472,8 +478,16 @@ const FollowUpsPage: React.FC = () => {
       else if (activeStatFilter) params.status = activeStatFilter;
       params.page = page.toString();
       params.page_size = '15';
-      const res = await api.get('/follow-ups/v1/follow-ups-list/', { params });
-      return res.data;
+      try {
+        const res = await api.get('/follow-ups/v1/follow-ups-list/', { params });
+        return normalizeListResponse<FollowUp>(res.data);
+      } catch (err) {
+        if (isSoftListFailure(err)) {
+          clearStaleBranchSelection(err);
+          return emptyListPage<FollowUp>();
+        }
+        throw err;
+      }
     },
     staleTime: 0,
     refetchOnMount: 'always',
@@ -711,14 +725,11 @@ const FollowUpsPage: React.FC = () => {
           </div>
         ) : followUps.length === 0 ? (
           <div className="empty-state" style={{ padding: 56 }}>
-            <div style={{ fontSize: 36, marginBottom: 12 }}>📋</div>
-            <h3 className="empty-state-title">No follow-ups found</h3>
+            <h3 className="empty-state-title">No Follow-up Found</h3>
             <p className="empty-state-desc">
               {search || advancedFilters.statuses.length > 0 || advancedFilters.priorities.length > 0 || activeStatFilter
-                ? 'Try adjusting your search or filters.'
-                : canCreateFollowUps
-                  ? 'Click "New Follow-up" to create your first one.'
-                  : 'No follow-ups to show yet.'}
+                ? 'No follow-ups match the current filters.'
+                : 'There are no follow-ups yet.'}
             </p>
           </div>
         ) : (
@@ -978,7 +989,7 @@ const FollowUpsPage: React.FC = () => {
         isOpen={createModalOpen || !!editFollowUp}
         followUp={editFollowUp}
         onClose={() => { setCreateModalOpen(false); setEditFollowUp(null); }}
-        onSuccess={refetchAll}
+        onSuccess={() => { setPage(1); refetchAll(); }}
       />
 
       {detailFollowUp && (

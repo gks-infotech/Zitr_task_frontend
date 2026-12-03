@@ -4,6 +4,12 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, r
 import { CSS } from '@dnd-kit/utilities';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import {
+  normalizeListResponse,
+  isSoftListFailure,
+  emptyListPage,
+  clearStaleBranchSelection,
+} from '../lib/listQuery';
 import { useViewMode } from '../hooks/useViewMode';
 import { usePersistentState, useUpdateEffect } from '../hooks/usePersistentState';
 import { useTenant } from '../contexts/TenantContext';
@@ -243,7 +249,7 @@ function SortableSubtaskTile({ subtask, index, openDropdownId, setOpenDropdownId
 
 export const SubtasksPage: React.FC = () => {
   const { projectLabel, company } = useTenant();
-  const { user } = useAuth();
+  const { user, activeBranchId } = useAuth();
   const { canEditSubtask, canDeleteSubtask } = usePermission();
   const { formatDate } = useOrgFormatters();
   const [activeTab, setActiveTab] = usePersistentState<'my' | 'team'>('subtasks:tab', 'my');
@@ -414,11 +420,19 @@ export const SubtasksPage: React.FC = () => {
     return params.toString();
   };
 
-  const { data: subtasksData, isLoading, refetch } = useQuery<{ results: Action[], count: number }>({
-    queryKey: ['subtasks', activeTab, user?.id, search, statusFilter, page, advancedFilters, urlFilter],
+  const { data: subtasksData, isLoading, isError, refetch, error: subtasksError } = useQuery<{ results: Action[], count: number }>({
+    queryKey: ['subtasks', activeTab, user?.id, search, statusFilter, page, advancedFilters, urlFilter, activeBranchId],
     queryFn: async () => {
-      const res = await api.get(`/tasks/v1/subtasks-list/?${buildQuery()}`);
-      return res.data;
+      try {
+        const res = await api.get(`/tasks/v1/subtasks-list/?${buildQuery()}`);
+        return normalizeListResponse<Action>(res.data);
+      } catch (err) {
+        if (isSoftListFailure(err)) {
+          clearStaleBranchSelection(err);
+          return emptyListPage<Action>();
+        }
+        throw err;
+      }
     },
     enabled: !!user?.id,
   });
@@ -618,10 +632,26 @@ export const SubtasksPage: React.FC = () => {
       <div>
         {isLoading ? (
           <div style={{ padding: 40, textAlign: 'center' }}>Loading actions...</div>
+        ) : isError && !subtasksData ? (
+          <div className="empty-state" style={{ padding: 40 }}>
+            <h3 className="empty-state-title">No Action Found</h3>
+            <p className="empty-state-desc">
+              {(subtasksError as any)?.message?.includes('Network')
+                ? 'Unable to reach the server. Check your connection and try again.'
+                : 'Something went wrong fetching the action list.'}
+            </p>
+            <button type="button" className="btn btn-primary" onClick={() => refetch()} style={{ marginTop: 12 }}>
+              Retry
+            </button>
+          </div>
         ) : filteredSubtasks.length === 0 ? (
           <div className="empty-state" style={{ padding: 40 }}>
-            <h3 className="empty-state-title">No actions found</h3>
-            <p className="empty-state-desc">You don't have any actions matching this filter.</p>
+            <h3 className="empty-state-title">No Action Found</h3>
+            <p className="empty-state-desc">
+              {search || statusFilter !== 'active' || urlFilter
+                ? 'No actions match the current filters.'
+                : 'There are no actions yet.'}
+            </p>
           </div>
         ) : viewMode === 'table' ? (
           <div
@@ -892,7 +922,7 @@ export const SubtasksPage: React.FC = () => {
             setSearchParams(newParams, { replace: true });
           }
         }} 
-        onSuccess={() => refetch()}
+        onSuccess={() => { setPage(1); refetch(); }}
       />
 
       <SubtaskProgressModal

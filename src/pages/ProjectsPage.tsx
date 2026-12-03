@@ -535,9 +535,11 @@ const ProjectsPage: React.FC = () => {
           <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-secondary)' }}>Loading projects…</div>
         ) : projects.length === 0 ? (
           <div className="empty-state" style={{ padding: 60 }}>
-            <h3 className="empty-state-title">No {projectsLabel} found</h3>
+            <h3 className="empty-state-title">No {projectsLabel} Found</h3>
             <p className="empty-state-desc">
-              {search || statusFilter ? 'Try adjusting your search or filters.' : 'Create your first project to get started.'}
+              {search || statusFilter
+                ? `No ${projectsLabel.toLowerCase()} match the current filters.`
+                : `There are no ${projectsLabel.toLowerCase()} yet.`}
             </p>
 
           </div>
