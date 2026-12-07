@@ -5,6 +5,7 @@ import api from '../lib/api';
 import { clearPersistedFilters } from '../hooks/usePersistentState';
 import {
   AUTH_SOURCE_KEY,
+  bindTenantContextFromLocation,
   exchangePortalSsoCode,
   formatModuleLoginError,
   isErpIntegrated as erpIntegratedFlag,
@@ -342,7 +343,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const fetchMe = useCallback(async () => {
-    try {
+    const loadProfile = async () => {
       const res = await api.get('/auth/me/');
       setUser(res.data.user);
       setCompany(res.data.company);
@@ -359,7 +360,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       markSessionReady();
       return res.data;
-    } catch (err) {
+    };
+
+    try {
+      return await loadProfile();
+    } catch (err: any) {
+      // One recovery pass: re-bind subdomain schema then retry (covers stale headers after revert/reload).
+      const detail = String(err?.response?.data?.detail || err?.message || '');
+      const status = err?.response?.status;
+      const looksLikeTenantMiss =
+        status === 404
+        || /tenant|schema|not found|could not reload/i.test(detail);
+      if (!isErpIntegrated && looksLikeTenantMiss) {
+        try {
+          bindTenantContextFromLocation(
+            new URLSearchParams(window.location.search).get('org')
+            || new URLSearchParams(window.location.search).get('schema'),
+          );
+          return await loadProfile();
+        } catch (retryErr) {
+          clearSessionState();
+          throw retryErr;
+        }
+      }
       clearSessionState();
       throw err;
     } finally {
@@ -381,6 +404,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [activeBranchId, applyBranchState, queryClient]);
 
   useEffect(() => {
+    // Always re-bind schema/host from the live subdomain before /auth/me
+    // (prevents stale "club" / wrong-tenant headers after revert or hard reload).
+    if (!isErpIntegrated) {
+      try {
+        bindTenantContextFromLocation(
+          new URLSearchParams(window.location.search).get('org')
+          || new URLSearchParams(window.location.search).get('schema'),
+        );
+      } catch {
+        /* ignore */
+      }
+    }
+
     const gate = capturePortalTokenFromUrl();
     if (gate === 'logout') {
       clearSessionState();
@@ -612,42 +648,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       onProgress?.(percent, label);
     };
 
-    report(12, 'Connecting to User Service...');
-    let data;
-    try {
-      data = await moduleDirectLogin({ organisationCode, email, password });
-      report(48, 'Credentials verified...');
-    } catch (err) {
-      throw new Error(formatModuleLoginError(err));
+    // Unified app: organisation code selects the company schema (no SSO portal).
+    const schema = (organisationCode || '')
+      .trim()
+      .toLowerCase()
+      .replace(/-/g, '_')
+      .replace(/[^a-z0-9_]/g, '');
+    if (!schema) {
+      throw new Error('Organization code (schema / subdomain) is required.');
     }
 
-    if (!data.access || !data.refresh) {
-      throw new Error('Sign-in succeeded but no session tokens were returned. Please try again.');
-    }
-
-    report(62, 'Creating secure session...');
-    localStorage.setItem('access_token', data.access);
-    localStorage.setItem('refresh_token', data.refresh);
-    if (data.portal_domain) {
-      localStorage.setItem('tenant_host', data.portal_domain);
-    }
-    localStorage.setItem(AUTH_SOURCE_KEY, 'direct');
-
-    try {
-      report(78, 'Loading workspace & permissions...');
-      await fetchMe();
-      report(100, 'Ready');
-    } catch (err: any) {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      localStorage.removeItem(AUTH_SOURCE_KEY);
-      const detail = err?.response?.data?.detail;
-      const message = typeof detail === 'string' && detail.trim()
-        ? detail
-        : 'Your credentials are valid, but Zitr Task could not open your workspace. '
-        + 'Confirm the product is enabled and try again.';
-      throw new Error(message);
-    }
+    report(20, 'Selecting organization workspace...');
+    localStorage.setItem('tenant_schema', schema);
+    report(45, 'Signing in...');
+    await login(email, password);
+    report(100, 'Ready');
   };
 
   const logout = async () => {

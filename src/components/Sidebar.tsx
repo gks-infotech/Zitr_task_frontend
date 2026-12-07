@@ -190,47 +190,26 @@ export const Sidebar: React.FC<{
         />
       </div>
 
-      <div className="sidebar-logo" style={{
-        justifyContent: isTabletOrMobile ? 'space-between' : (visuallyExpanded ? 'flex-start' : 'center'),
-        height: 'var(--topbar-height)',
-        padding: !visuallyExpanded && !isTabletOrMobile ? '0 10px' : '0 12px',
-        background: 'transparent',
-        borderBottom: '1px solid rgba(255,255,255,0.1)',
-        width: '100%',
-        boxSizing: 'border-box',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          flex: 1,
-          width: '100%',
-          minWidth: 0,
-          height: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: !visuallyExpanded && !isTabletOrMobile ? 'center' : 'flex-start',
-        }}>
+      <div
+        className={[
+          'sidebar-logo',
+          visuallyExpanded ? 'sidebar-logo--expanded' : 'sidebar-logo--collapsed',
+        ].join(' ')}
+        style={{
+          justifyContent: isTabletOrMobile ? 'space-between' : (visuallyExpanded ? 'flex-start' : 'center'),
+        }}
+      >
+        <div className="sidebar-logo-inner">
           <ZitrLogo
             showText={visuallyExpanded}
-            darkBg
-            height={!visuallyExpanded && !isTabletOrMobile ? 32 : 38}
+            textColor="#0F172A"
+            height={52}
           />
         </div>
         {isTabletOrMobile && (
           <button
             onClick={handleToggleClick}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: '50%',
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              border: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: '#E8FFF6',
-              flexShrink: 0,
-            }}
+            className="sidebar-logo-close"
             title="Close sidebar"
             aria-label="Close sidebar"
           >
@@ -253,7 +232,7 @@ export const Sidebar: React.FC<{
           }}
           style={{
             position: 'absolute',
-            top: 24,
+            top: 20,
             right: -12,
             width: 24,
             height: 24,
@@ -277,7 +256,7 @@ export const Sidebar: React.FC<{
         </button>
       )}
 
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Main">
         {navGroups.map((group) => {
           const visibleItems = group.items.filter((item) => {
             if (item.module && OPTIONAL_FEATURE_MODULES.has(item.module) && !hasFeature(item.module)) {
@@ -288,7 +267,10 @@ export const Sidebar: React.FC<{
           });
           if (!visibleItems.length) return null;
           return (
-            <div key={group.label} style={{ marginBottom: 'var(--space-2)' }}>
+            <div key={group.label} className="sidebar-nav-group">
+              {visuallyExpanded && (
+                <div className="sidebar-section-label">{group.label}</div>
+              )}
               {visibleItems.map((item) => {
                 const showLabel = visuallyExpanded;
                 return (

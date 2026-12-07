@@ -14,7 +14,7 @@ import { isErpIntegrated, tenantPortalLoginUrl } from '../lib/portal';
 import { useUserSidebarTheme } from '../hooks/useUserSidebarTheme';
 import { useUserAccentTheme } from '../hooks/useUserAccentTheme';
 import { applyUiZoom, readUiZoom } from '../lib/uiZoom';
-import brandIcon from '../assets/zitr_task_icon.png';
+import brandIcon from '../assets/zitr_brand_mark.png';
 
 const AppLayout: React.FC = () => {
   const { isAuthenticated, isLoading, user, isLoggingOut } = useAuth();
@@ -101,12 +101,24 @@ const AppLayout: React.FC = () => {
         <div style={{ textAlign: 'center' }}>
           <div style={{
             width: 52, height: 52,
-            background: '#0A1120',
-            borderRadius: 12, margin: '0 auto 16px',
+            background: 'transparent',
+            margin: '0 auto 16px',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             animation: 'pulse 1.5s infinite',
           }}>
-            <img src={brandIcon} alt="" style={{ width: 32, height: 32, objectFit: 'contain' }} />
+            <img
+              src={brandIcon}
+              alt=""
+              style={{
+                width: 36,
+                height: 36,
+                objectFit: 'contain',
+                background: 'transparent',
+                border: 'none',
+                borderRadius: 0,
+                boxShadow: 'none',
+              }}
+            />
           </div>
           <div style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>Opening Zitr Task...</div>
         </div>

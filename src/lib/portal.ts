@@ -1,7 +1,7 @@
-﻿/** Portal / SSO URL helpers for ERP-integrated mode.
+/** Legacy portal / SSO helpers (optional).
  *
- * All service URLs come from Vite env (baked at build time).
- * Change domains by updating .env and rebuilding — no hardcoded prod hosts.
+ * Unified multi-tenant mode leaves VITE_PORTAL_* empty — company auth and
+ * Platform Admin live in this single Zitr Task app (subdomain schemas).
  */
 
 import axios from 'axios';
@@ -11,36 +11,18 @@ function readEnv(name: string): string {
   return value.replace(/\/$/, '');
 }
 
-const isBrowserLocalhost =
-  typeof window !== 'undefined'
-  && (
-    window.location.hostname === 'localhost'
-    || window.location.hostname === '127.0.0.1'
-    || window.location.hostname.endsWith('.localhost')
-  );
+/** No silent production portal fallbacks — unified app does not require a portal. */
+const LOCAL_PORTAL_URL = '';
+const LOCAL_PORTAL_API_URL = '';
 
-/** Local-only defaults so `npm run dev` works without .env. */
-const LOCAL_PORTAL_URL = 'http://localhost:8000';
-const LOCAL_PORTAL_API_URL = 'http://localhost:8001';
-/** Used when a production build was shipped without VITE_PORTAL_* baked in. */
-const PRODUCTION_PORTAL_URL = 'https://erp.zitrapps.com';
-const PRODUCTION_PORTAL_API_URL = 'https://user-module-erp.zitrapps.com';
+export const PORTAL_URL = readEnv('VITE_PORTAL_URL') || LOCAL_PORTAL_URL;
 
-export const PORTAL_URL =
-  readEnv('VITE_PORTAL_URL')
-  || (isBrowserLocalhost ? LOCAL_PORTAL_URL : PRODUCTION_PORTAL_URL);
+export const PORTAL_API_URL = readEnv('VITE_PORTAL_API_URL') || LOCAL_PORTAL_API_URL;
 
-export const PORTAL_API_URL =
-  readEnv('VITE_PORTAL_API_URL')
-  || (isBrowserLocalhost ? LOCAL_PORTAL_API_URL : PRODUCTION_PORTAL_API_URL);
-
-const ERP_AUTH_MODE = (import.meta.env.VITE_ERP_AUTH_MODE || 'standalone').toLowerCase();
-export const isErpIntegrated = ERP_AUTH_MODE === 'integrated';
-/** When true, UI hides local login and forces portal entry (future SSO-only). */
-export const ssoEnforceOnly =
-  String(import.meta.env.VITE_SSO_ENFORCE_ONLY || '').toLowerCase() === 'true'
-  || isErpIntegrated;
-/** Local company schema used while SSO portal is not connected. */
+/** Unified single-app mode: SSO portal integration is disabled. */
+export const isErpIntegrated = false;
+export const ssoEnforceOnly = false;
+/** Default / fallback company schema (request layer prefers localStorage tenant_schema). */
 export const STANDALONE_SCHEMA_NAME =
   (import.meta.env.VITE_TENANT_SCHEMA as string | undefined)?.trim()
   || 'club';
@@ -64,7 +46,7 @@ function hostLooksLikePortalTenant(host: string, portalApex: string): boolean {
   return h === apex || h.endsWith(`.${apex}`);
 }
 
-function tenantSlugFromHost(hostRaw: string): string {
+export function tenantSlugFromHost(hostRaw: string): string {
   const host = (hostRaw || '').split(':')[0].trim().toLowerCase();
   if (!host) return '';
   const first = host.split('.')[0];
@@ -72,13 +54,114 @@ function tenantSlugFromHost(hostRaw: string): string {
   return first;
 }
 
-function rebuildPortalHost(rawHost: string): string {
-  let portalApex = 'erp.zitrapps.com';
-  try {
-    portalApex = new URL(PORTAL_URL || LOCAL_PORTAL_URL).hostname.toLowerCase();
-  } catch {
-    /* keep default */
+/**
+ * Build the company workspace login URL for a Platform Admin tenant.
+ * Local: http://{sub}.localhost:{currentPort}/login?org={schema}
+ *
+ * Never trust backend login_url ports for local (stale FRONTEND_URL :3001 vs live :3012).
+ */
+export function buildTenantWorkspaceLoginUrl(opts: {
+  subdomain?: string | null;
+  domain?: string | null;
+  schema_name?: string | null;
+  portal_url?: string | null;
+  login_url?: string | null;
+}): string {
+  const schema = (opts.schema_name || '').trim().toLowerCase();
+  const backendUrl = (opts.login_url || opts.portal_url || '').trim();
+
+  let hostFromBackend = '';
+  let schemaFromBackend = schema;
+  if (backendUrl) {
+    try {
+      const u = new URL(backendUrl, typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3012');
+      hostFromBackend = u.hostname.toLowerCase();
+      const org = (u.searchParams.get('org') || '').trim().toLowerCase();
+      if (org) schemaFromBackend = org;
+    } catch {
+      /* ignore */
+    }
   }
+
+  if (typeof window === 'undefined') {
+    return backendUrl || '/login';
+  }
+
+  const sub = (
+    opts.subdomain
+    || tenantSlugFromHost(opts.domain || '')
+    || tenantSlugFromHost(hostFromBackend)
+    || schemaFromBackend.replace(/_/g, '-')
+    || ''
+  ).trim().toLowerCase().replace(/_/g, '-');
+
+  let host = (opts.domain || '').trim().toLowerCase().split(':')[0];
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    if (hostFromBackend && hostFromBackend.endsWith('.localhost')) {
+      host = hostFromBackend;
+    } else if (sub) {
+      host = `${sub}.localhost`;
+    }
+  }
+  if (!host) {
+    return `${window.location.origin}/login${schemaFromBackend ? `?org=${encodeURIComponent(schemaFromBackend)}` : ''}`;
+  }
+
+  const isLocal =
+    host === 'localhost'
+    || host === '127.0.0.1'
+    || host.endsWith('.localhost');
+
+  const orgQ = schemaFromBackend ? `?org=${encodeURIComponent(schemaFromBackend)}` : '';
+
+  if (isLocal) {
+    // Always use the port of the page that created/opened the link (e.g. 3012).
+    const port = window.location.port || '3012';
+    return `http://${host}${port ? `:${port}` : ''}/login${orgQ}`;
+  }
+
+  if (backendUrl && !/localhost|127\.0\.0\.1/i.test(backendUrl)) {
+    return backendUrl;
+  }
+
+  const proto = window.location.protocol === 'http:' ? 'http' : 'https';
+  return `${proto}://${host}/login${orgQ}`;
+}
+
+/** Bind browser host / org query to tenant_schema + tenant_host for API routing. */
+export function bindTenantContextFromLocation(searchOrg?: string | null): {
+  slug: string;
+  schema: string;
+  host: string;
+} | null {
+  if (typeof window === 'undefined') return null;
+  const host = window.location.hostname.toLowerCase();
+  const slug = tenantSlugFromHost(host);
+  const orgFromQuery = (searchOrg || '').trim().toLowerCase().replace(/-/g, '_').replace(/[^a-z0-9_]/g, '');
+  const schemaFromHost = slug.replace(/-/g, '_');
+  const schema = orgFromQuery || schemaFromHost;
+  if (!schema && !slug) return null;
+  try {
+    if (schema) localStorage.setItem('tenant_schema', schema);
+    if (host.includes('.') && host !== 'localhost') {
+      localStorage.setItem('tenant_host', host);
+    } else if (slug) {
+      localStorage.setItem('tenant_host', `${slug}.localhost`);
+    }
+  } catch {
+    /* ignore */
+  }
+  return { slug: slug || schema.replace(/_/g, '-'), schema: schema || schemaFromHost, host };
+}
+
+function rebuildPortalHost(rawHost: string): string {
+  let portalApex = '';
+  try {
+    if (PORTAL_URL) portalApex = new URL(PORTAL_URL).hostname.toLowerCase();
+  } catch {
+    portalApex = '';
+  }
+  if (!portalApex) portalApex = 'localhost';
   const storedHost = (rawHost || '').split(':')[0].toLowerCase();
   if (storedHost && hostLooksLikePortalTenant(storedHost, portalApex)) {
     return storedHost;
@@ -305,11 +388,14 @@ export function tenantPortalLoginUrl(tenantHost?: string): string {
   const resolved = rebuildPortalHost(tenantHost || resolveTenantPortalHost() || '');
   const host = (resolved || '').trim().toLowerCase();
   if (!host) {
-    try {
-      return `${new URL(PORTAL_URL || LOCAL_PORTAL_URL).origin}/login`;
-    } catch {
-      return 'http://localhost:3000/login';
+    if (PORTAL_URL) {
+      try {
+        return `${new URL(PORTAL_URL).origin}/login`;
+      } catch {
+        /* fall through */
+      }
     }
+    return '/login';
   }
 
   const isLocal =
@@ -324,14 +410,17 @@ export function tenantPortalLoginUrl(tenantHost?: string): string {
     return `${proto}://${host}/login`;
   }
 
-  let port = '3000';
-  try {
-    if (PORTAL_URL) {
-      port = new URL(PORTAL_URL).port || '3000';
+  let port = (typeof window !== 'undefined' && window.location.port) || '';
+  if (!port) {
+    try {
+      if (PORTAL_URL) {
+        port = new URL(PORTAL_URL).port || '';
+      }
+    } catch {
+      // Ignore invalid URL
     }
-  } catch {
-    // Ignore invalid URL
   }
+  if (!port) port = '3012';
   return `http://${host}${port ? `:${port}` : ''}/login`;
 }
 
@@ -348,14 +437,15 @@ export function redirectAfterLogout(tenantHostOverride?: string | null): void {
   window.location.replace('/login');
 }
 
-/** Build User Service API origin for the current tenant host (django-tenants). */
+/** Build User Service API origin for the current tenant host (legacy portal only). */
 export function tenantPortalApiBase(tenantHost?: string): string {
-  const fallback = PORTAL_API_URL || LOCAL_PORTAL_API_URL;
+  const fallback = PORTAL_API_URL || '';
+  if (!fallback) return '';
   let base: URL;
   try {
     base = new URL(fallback);
   } catch {
-    base = new URL(LOCAL_PORTAL_API_URL);
+    return '';
   }
   const host = (tenantHost || (typeof localStorage !== 'undefined' ? localStorage.getItem('tenant_host') : '') || '')
     .trim()

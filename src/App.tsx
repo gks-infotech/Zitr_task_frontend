@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, ToastBar, resolveValue } from 'react-hot-toast';
 import { capitalizeMessage } from './lib/toast';
@@ -9,6 +9,15 @@ import { OrganizationSettingsProvider } from './contexts/OrganizationSettingsCon
 import AppLayout from './components/AppLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import RootEntry from './platform/RootEntry';
+import PlatformLoginPage from './platform/PlatformLoginPage';
+import PlatformShell from './platform/PlatformShell';
+import PlatformDashboardPage from './platform/PlatformDashboardPage';
+import PlatformTenantsPage from './platform/PlatformTenantsPage';
+import CreateTenantPage from './platform/CreateTenantPage';
+import TenantDetailPage from './platform/TenantDetailPage';
+import { PlatformAuditPage, PlatformProfilePage } from './platform/PlatformSimplePages';
+import OnboardPage from './platform/OnboardPage';
 
 // Helper to auto-reload when a Vite dynamic import chunk fails (e.g. after a deploy)
 const lazyWithRetry = (componentImport: () => Promise<any>) =>
@@ -77,11 +86,6 @@ const PageLoader = () => (
   </div>
 );
 
-function PreserveSearchNavigate({ to }: { to: string }) {
-  const { search } = useLocation();
-  return <Navigate to={`${to}${search}`} replace />;
-}
-
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -121,12 +125,25 @@ function App() {
             </Toaster>
             <React.Suspense fallback={<PageLoader />}>
               <Routes>
-                {/* Public / Legacy Login */}
+                {/* Initial entry → Platform Admin */}
+                <Route index element={<RootEntry />} />
+                <Route path="/platform/login" element={<PlatformLoginPage />} />
+                <Route path="/platform" element={<PlatformShell />}>
+                  <Route index element={<Navigate to="/platform/dashboard" replace />} />
+                  <Route path="dashboard" element={<PlatformDashboardPage />} />
+                  <Route path="tenants" element={<PlatformTenantsPage />} />
+                  <Route path="tenants/create" element={<CreateTenantPage />} />
+                  <Route path="tenants/:schemaName" element={<TenantDetailPage />} />
+                  <Route path="audit" element={<PlatformAuditPage />} />
+                  <Route path="profile" element={<PlatformProfilePage />} />
+                </Route>
+                <Route path="/onboard" element={<OnboardPage />} />
+
+                {/* Company (Zitr Task) login — after organization exists */}
                 <Route path="/login" element={<LoginPage />} />
 
-                {/* Protected — App Shell */}
+                {/* Protected — Zitr Task App Shell */}
                 <Route element={<AppLayout />}>
-                  <Route index element={<PreserveSearchNavigate to="/dashboard" />} />
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/projects" element={<ProjectsPage />} />
                   <Route path="/projects/:id" element={<ProjectDetailsPage />} />

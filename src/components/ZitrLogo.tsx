@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import brandLogo from '../assets/zitr_task_logo.png';
-import brandIcon from '../assets/zitr_task_icon.png';
+import brandMark from '../assets/zitr_brand_mark.png';
 import { useAuth } from '../contexts/AuthContext';
 
 interface ZitrLogoProps {
@@ -15,6 +14,8 @@ const APP_NAME = (import.meta.env.VITE_APP_NAME as string | undefined)?.trim() |
 
 export const ZitrLogo: React.FC<ZitrLogoProps> = ({
   showText = true,
+  textColor,
+  darkBg = false,
   mixBlendMode,
   height,
 }) => {
@@ -29,6 +30,10 @@ export const ZitrLogo: React.FC<ZitrLogoProps> = ({
   const useCustom = !!customLogo && !customFailed;
   const expandedHeight = height ?? 36;
   const collapsedZSize = height ?? 30;
+  const markSize = showText
+    ? Math.max(22, Math.round(expandedHeight * 0.78))
+    : collapsedZSize;
+  const labelColor = textColor || (darkBg ? '#FFFFFF' : '#0F172A');
 
   if (useCustom) {
     return (
@@ -62,72 +67,61 @@ export const ZitrLogo: React.FC<ZitrLogoProps> = ({
     );
   }
 
-  // Product lockup (Z emblem + "Zitr Task")
-  if (showText) {
-    return (
-      <div
-        className="zitr-logo zitr-logo--full"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-          width: '100%',
-          minWidth: 0,
-          height: '100%',
-          boxSizing: 'border-box',
-          overflow: 'hidden',
-          padding: '4px 0',
-        }}
-      >
-        <img
-          src={brandLogo}
-          alt={`${APP_NAME} logo`}
-          style={{
-            width: 'auto',
-            height: 'auto',
-            maxHeight: expandedHeight,
-            maxWidth: '100%',
-            objectFit: 'contain',
-            objectPosition: 'left center',
-            display: 'block',
-            background: 'transparent',
-            mixBlendMode,
-          }}
-        />
-      </div>
-    );
-  }
-
   return (
     <div
-      className="zitr-logo zitr-logo--icon"
+      className={`zitr-logo${showText ? ' zitr-logo--full' : ' zitr-logo--icon'}`}
       style={{
-        width: '100%',
-        height: '100%',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: showText ? 'flex-start' : 'center',
+        gap: showText ? 10 : 0,
+        width: '100%',
+        minWidth: 0,
+        height: '100%',
         boxSizing: 'border-box',
+        overflow: 'hidden',
+        padding: showText ? '4px 0' : 0,
       }}
       aria-label={APP_NAME}
     >
       <img
-        src={brandIcon}
-        alt={`${APP_NAME} logo`}
-        width={collapsedZSize}
-        height={collapsedZSize}
+        src={brandMark}
+        alt=""
+        height={markSize}
+        className="zitr-logo-mark"
         style={{
-          width: collapsedZSize,
-          height: collapsedZSize,
-          aspectRatio: '1 / 1',
+          width: 'auto',
+          height: markSize,
           objectFit: 'contain',
           objectPosition: 'center',
           display: 'block',
           flexShrink: 0,
           background: 'transparent',
+          backgroundColor: 'transparent',
+          border: 'none',
+          borderRadius: 0,
+          boxShadow: 'none',
           mixBlendMode,
         }}
       />
+      {showText && (
+        <span
+          className="zitr-logo-wordmark"
+          style={{
+            color: labelColor,
+            fontFamily: "var(--font-display, 'Plus Jakarta Sans', Inter, system-ui, sans-serif)",
+            fontWeight: 700,
+            fontSize: Math.max(14, Math.round(expandedHeight * 0.42)),
+            letterSpacing: '-0.02em',
+            lineHeight: 1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {APP_NAME}
+        </span>
+      )}
     </div>
   );
 };

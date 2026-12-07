@@ -5,6 +5,7 @@ import {
   PORTAL_API_URL,
   STANDALONE_SCHEMA_NAME,
   tenantPortalLoginUrl,
+  tenantSlugFromHost,
 } from './portal';
 import { beginCentralLogout, clearCentralLogout, isCentralLogoutInProgress } from './centralLogout';
 
@@ -33,9 +34,45 @@ api.interceptors.request.use((config) => {
   if (branchId) {
     config.headers['X-Branch-Id'] = branchId;
   }
-  // Standalone schema tenancy: pin requests to the local company schema until SSO is enforced.
-  if (!isErpIntegrated && STANDALONE_SCHEMA_NAME) {
-    config.headers['X-Tenant-Schema'] = STANDALONE_SCHEMA_NAME;
+  // Prefer live subdomain over stale localStorage / default "club" fallback.
+  // Wrong X-Tenant-Schema after a revert/reload was causing tenant resolve failures.
+  const hostSchema = (() => {
+    if (typeof window === 'undefined') return '';
+    const slug = tenantSlugFromHost(window.location.hostname);
+    return slug ? slug.replace(/-/g, '_') : '';
+  })();
+  const storedSchema = (localStorage.getItem('tenant_schema') || '').trim();
+  const tenantSchema = (
+    hostSchema
+    || storedSchema
+    || STANDALONE_SCHEMA_NAME
+    || ''
+  ).trim();
+  if (!isErpIntegrated && tenantSchema) {
+    config.headers['X-Tenant-Schema'] = tenantSchema;
+    try {
+      if (hostSchema && hostSchema !== storedSchema) {
+        localStorage.setItem('tenant_schema', hostSchema);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  // Help backend resolve Domain → Client when schema header is missing/stale.
+  const tenantHost = (
+    (typeof window !== 'undefined' && window.location.hostname.includes('.')
+      ? window.location.hostname
+      : '')
+    || localStorage.getItem('tenant_host')
+    || ''
+  ).trim().toLowerCase().split(':')[0];
+  if (!isErpIntegrated && tenantHost && tenantHost !== 'localhost' && tenantHost !== '127.0.0.1') {
+    config.headers['X-Tenant-Host'] = tenantHost;
+    try {
+      localStorage.setItem('tenant_host', tenantHost);
+    } catch {
+      /* ignore */
+    }
   }
   // Set JSON content-type only when NOT sending FormData (file uploads).
   // When FormData is the body, let Axios auto-set multipart/form-data with boundary.

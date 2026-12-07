@@ -200,12 +200,24 @@
 
 .zs-login-eye {
   border: none;
-  background: none;
+  background: transparent;
   color: #94A3B8;
   cursor: pointer;
   padding: 0;
+  margin: 0;
+  margin-left: 8px;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
+.zs-login-eye:hover {
+  color: #04A983;
+}
+
+.zs-login-eye:focus {
+  outline: none;
 }
 
 .zs-login-submit {
@@ -278,14 +290,24 @@ a.zs-login-submit-link {
 .zs-login-spinner {
   width: 52px;
   height: 52px;
-  border-radius: 14px;
-  background: #0A1120;
+  border-radius: 0;
+  background: transparent;
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 24px rgba(10, 17, 32, 0.35);
+  box-shadow: none;
   animation: zs-pulse 1.2s ease-in-out infinite;
+}
+
+.zs-login-spinner img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .zs-login-progress-track {

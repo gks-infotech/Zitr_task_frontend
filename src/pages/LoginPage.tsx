@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, Mail, Lock, Building2, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, AlertCircle } from 'lucide-react';
+import { tenantSlugFromHost } from '../lib/portal';
 import { useAuth } from '../contexts/AuthContext';
-import brandIcon from '../assets/zitr_task_icon.png';
+import brandIcon from '../assets/zitr_brand_mark.png';
 import toast from 'react-hot-toast';
-import { PORTAL_URL, tenantPortalLoginUrl } from '../lib/portal';
+import { bindTenantContextFromLocation, PORTAL_URL, tenantPortalLoginUrl } from '../lib/portal';
 import AuthStatusScreen from '../components/AuthStatusScreen';
 import PendulumHero from '../components/PendulumHero';
 import { clearCentralLogout, isCentralLogoutInProgress } from '../lib/centralLogout';
@@ -48,6 +49,18 @@ const LoginPage: React.FC = () => {
   useEffect(() => () => {
     if (progressTimer.current) window.clearInterval(progressTimer.current);
   }, []);
+
+  // Resolve tenant schema from subdomain / ?org= (no UI org-code field).
+  useEffect(() => {
+    if (isErpIntegrated) return;
+    const bound = bindTenantContextFromLocation(searchParams.get('org') || searchParams.get('schema'));
+    if (bound?.schema) {
+      setOrganisationCode(bound.schema);
+    } else {
+      const slug = tenantSlugFromHost(window.location.hostname);
+      if (slug) setOrganisationCode(slug.replace(/-/g, '_'));
+    }
+  }, [searchParams, isErpIntegrated]);
 
   // Deep-link from reset email: /login?mode=reset&uid=…&token=…
   useEffect(() => {
@@ -258,22 +271,26 @@ const LoginPage: React.FC = () => {
     }, 120);
 
     try {
-      if (isErpIntegrated) {
+      bumpProgress(40, 'Signing in...');
+      if (mode === 'login') {
+        const hostBound = bindTenantContextFromLocation(searchParams.get('org') || searchParams.get('schema'));
+        const slug = tenantSlugFromHost(window.location.hostname);
+        const orgCode = (
+          organisationCode.trim()
+          || hostBound?.schema
+          || (slug ? slug.replace(/-/g, '_') : '')
+        );
+        if (!orgCode) {
+          throw new Error(
+            'Open your company login from your subdomain link (e.g. yourcompany.localhost:3012/login).',
+          );
+        }
         await loginWithOrganisation(
-          organisationCode,
+          orgCode,
           email,
           password,
           (percent, label) => bumpProgress(percent, label),
         );
-        clearProgress();
-        setProgress(100);
-        setProgressLabel('Opening dashboard...');
-        toast.success('Welcome to Zitr Task');
-        return;
-      }
-      bumpProgress(40, 'Signing in...');
-      if (mode === 'login') {
-        await login(email, password);
       } else {
         await register({ email, password, full_name: fullName, company_name: companyName });
         toast.success('Account created successfully!');
@@ -392,28 +409,6 @@ const LoginPage: React.FC = () => {
           )}
 
           <form className="zs-login-form" onSubmit={handleSubmit} autoComplete="off">
-            {isErpIntegrated && mode === 'login' && (
-              <div>
-                <label className="zs-login-label" htmlFor="zs-org">Company code</label>
-                <div className="zs-login-input-wrap">
-                  <Building2 size={16} />
-                  <input
-                    id="zs-org"
-                    type="text"
-                    value={organisationCode}
-                    onChange={(e) => setOrganisationCode(e.target.value)}
-                    placeholder="e.g. accenture or wipro"
-                    required
-                    autoComplete="organization"
-                    disabled={submitting}
-                  />
-                </div>
-                <p className="zs-login-hint">
-                  Same organisation code used in the User Service portal.
-                </p>
-              </div>
-            )}
-
             {!isErpIntegrated && mode === 'register' && (
               <>
                 <div>
@@ -578,18 +573,11 @@ const LoginPage: React.FC = () => {
                 </>
               )}
             </div>
-          ) : (
+          ) : mode !== 'login' ? (
             <div className="zs-login-footer-link">
-              {mode === 'login' ? (
-                <>
-                  Don&apos;t have an account?{' '}
-                  <a href="#" onClick={(e) => { e.preventDefault(); goMode('register'); }}>Sign up</a>
-                </>
-              ) : (
-                <a href="#" onClick={(e) => { e.preventDefault(); goMode('login'); }}>Back to login</a>
-              )}
+              <a href="#" onClick={(e) => { e.preventDefault(); goMode('login'); }}>Back to login</a>
             </div>
-          )}
+          ) : null}
 
           <div className="zs-login-copy">
             {new Date().getFullYear()} Zitr Task. Execution and action management.
