@@ -592,7 +592,7 @@ export async function moduleDirectLogin(payload: ModuleLoginPayload): Promise<Mo
     `${PORTAL_API_URL}/api/platform/auth/module-login/`,
     {
       organisation_code: payload.organisationCode.trim(),
-      email: payload.email.trim(),
+      email: payload.email.trim().toLowerCase(),
       password: payload.password,
       product_code: payload.productCode || 'Zitr Task',
     },

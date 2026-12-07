@@ -11,11 +11,10 @@ import {
   platformPasswordResetRequest,
   readPlatformAdmin,
 } from './platformApi';
+import { isValidEmail, normalizeEmailInput } from '../lib/email';
 import './platform.css';
 
 type AuthMode = 'login' | 'forgot' | 'reset';
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PlatformLoginPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -103,18 +102,18 @@ const PlatformLoginPage: React.FC = () => {
   })();
 
   const handleForgotRequest = async () => {
-    const trimmed = email.trim();
-    if (!trimmed) {
+    const normalized = normalizeEmailInput(email);
+    if (!normalized) {
       setError('Enter the email address for your account.');
       return;
     }
-    if (!EMAIL_RE.test(trimmed)) {
+    if (!isValidEmail(normalized)) {
       setError('Enter a valid email address.');
       return;
     }
     setSubmitting(true);
     try {
-      const data = await platformPasswordResetRequest(trimmed);
+      const data = await platformPasswordResetRequest(normalized);
       // Never unlock the reset form here — only a tokenized link may open it.
       setResetUid('');
       setResetToken('');
@@ -204,9 +203,19 @@ const PlatformLoginPage: React.FC = () => {
       return;
     }
 
+    const normalized = normalizeEmailInput(email);
+    if (!normalized) {
+      setError('Enter the email address for your account.');
+      return;
+    }
+    if (!isValidEmail(normalized)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await platformLogin(email.trim(), password);
+      await platformLogin(normalized, password);
       window.location.assign('/platform/dashboard');
     } catch (err: any) {
       clearPlatformSession();
@@ -263,8 +272,10 @@ const PlatformLoginPage: React.FC = () => {
                 <input
                   type="email"
                   autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => setEmail(normalizeEmailInput(e.target.value))}
                   required
                   placeholder="yourname@mail.com"
                 />

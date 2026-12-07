@@ -4,6 +4,7 @@ import {
   ArrowLeft, ArrowRight, Building2, Check, Copy, ExternalLink, Eye, EyeOff, ImageIcon, Info, KeyRound,
   Loader2, Package, ScrollText, Sparkles,
 } from 'lucide-react';
+import { isValidEmail, normalizeEmailInput } from '../lib/email';
 import { buildTenantWorkspaceLoginUrl } from '../lib/portal';
 import { checkSubdomain, completeOnboarding, createPlatformTenant } from './platformApi';
 import './platform.css';
@@ -105,7 +106,7 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
   const [adminFirstName, setAdminFirstName] = useState('');
   const [adminLastName, setAdminLastName] = useState('');
   const [adminEmail, setAdminEmail] = useState(
-    inviteEmail && !inviteEmail.endsWith('.pending') ? inviteEmail : '',
+    inviteEmail && !inviteEmail.endsWith('.pending') ? normalizeEmailInput(inviteEmail) : '',
   );
   const [adminPhone, setAdminPhone] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
@@ -256,10 +257,13 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
       if (domainStatus && domainStatus !== 'Available') {
         return domainStatus;
       }
+      const contact = normalizeEmailInput(contactEmail);
+      if (contact && !isValidEmail(contact)) return 'Enter a valid contact email.';
     }
     if (step === 'admin') {
-      if (!adminEmail.trim()) return 'Login email is required.';
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail.trim())) return 'Enter a valid login email.';
+      const loginEmail = normalizeEmailInput(adminEmail);
+      if (!loginEmail) return 'Login email is required.';
+      if (!isValidEmail(loginEmail)) return 'Enter a valid login email.';
       if (!adminPassword) return 'Login password is required.';
       if (!passwordStrong) {
         const missing = passwordRules.filter((r) => !r.ok).map((r) => r.label.toLowerCase());
@@ -320,6 +324,8 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
     setConfirmOpen(false);
     setSaving(true);
     setError('');
+    const loginEmail = normalizeEmailInput(adminEmail);
+    const contact = normalizeEmailInput(contactEmail) || loginEmail;
     const payload = {
       name: companyName.trim(),
       organization_name: companyName.trim(),
@@ -330,9 +336,9 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
       domain: domain.trim(),
       subdomain: domain.trim(),
       primary_contact: primaryContact.trim() || adminFullName,
-      contact_email: contactEmail.trim() || adminEmail.trim(),
+      contact_email: contact,
       contact_phone: contactPhone.trim() || adminPhone.trim(),
-      admin_email: adminEmail.trim(),
+      admin_email: loginEmail,
       admin_password: adminPassword,
       admin_name: adminFullName || primaryContact.trim() || companyName.trim(),
       seat_limit: maxUsers,
@@ -370,7 +376,7 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
           schema_name: schema,
           subdomain: sub,
           domain: host,
-          admin_email: adminEmail.trim(),
+          admin_email: loginEmail,
           login_url: loginUrl,
         });
         return;
@@ -395,7 +401,7 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
         schema_name: schema,
         subdomain: sub,
         domain: host,
-        admin_email: adminEmail.trim(),
+        admin_email: loginEmail,
         login_url: loginUrl,
       });
     } catch (e: any) {
@@ -644,7 +650,13 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
                     <div className="pa-field-pair">
                       <label className="pa-field">
                         <span>Contact Email</span>
-                        <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+                        <input
+                          type="email"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          value={contactEmail}
+                          onChange={(e) => setContactEmail(normalizeEmailInput(e.target.value))}
+                        />
                       </label>
                       <label className="pa-field">
                         <span>Contact Phone</span>
@@ -690,7 +702,13 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
                     <div className="pa-field-pair">
                       <label className="pa-field">
                         <span>Contact Email</span>
-                        <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+                        <input
+                          type="email"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          value={contactEmail}
+                          onChange={(e) => setContactEmail(normalizeEmailInput(e.target.value))}
+                        />
                       </label>
                       <label className="pa-field">
                         <span>Contact Phone</span>
@@ -771,8 +789,10 @@ const CreateTenantPage: React.FC<CreateTenantPageProps> = ({
                 <span>Login Email <em>*</em></span>
                 <input
                   type="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
+                  onChange={(e) => setAdminEmail(normalizeEmailInput(e.target.value))}
                   placeholder="Enter login email"
                   autoComplete="username"
                 />

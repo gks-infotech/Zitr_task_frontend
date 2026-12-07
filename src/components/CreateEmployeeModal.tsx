@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, UserPlus, X, Check } from 'lucide-react';
 import { api } from '../lib/api';
+import { isValidEmail, normalizeEmailInput } from '../lib/email';
 import toast from 'react-hot-toast';
 
 export interface CreateEmployeePayload {
@@ -122,8 +123,13 @@ const CreateEmployeeModal: React.FC<CreateEmployeeModalProps> = ({ open, onClose
       setError('First Name and Last Name are required.');
       return;
     }
-    if (!form.email.trim()) {
+    const email = normalizeEmailInput(form.email);
+    if (!email) {
       setError('Email is required.');
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setError('Enter a valid email address.');
       return;
     }
     if (!Object.values(checks).every(Boolean)) {
@@ -136,7 +142,7 @@ const CreateEmployeeModal: React.FC<CreateEmployeeModalProps> = ({ open, onClose
       await api.post('/users/create-employee/', {
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
-        email: form.email.trim(),
+        email,
         password: form.password,
         confirm_password: form.confirm_password,
         role: form.role,
@@ -258,9 +264,11 @@ const CreateEmployeeModal: React.FC<CreateEmployeeModalProps> = ({ open, onClose
               <input
                 type="email"
                 required
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder="name@company.com"
                 value={form.email}
-                onChange={(e) => set('email', e.target.value)}
+                onChange={(e) => set('email', normalizeEmailInput(e.target.value))}
                 style={fieldStyle}
                 disabled={submitting}
                 autoComplete="off"

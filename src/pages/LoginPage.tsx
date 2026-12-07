@@ -10,11 +10,10 @@ import AuthStatusScreen from '../components/AuthStatusScreen';
 import PendulumHero from '../components/PendulumHero';
 import { clearCentralLogout, isCentralLogoutInProgress } from '../lib/centralLogout';
 import { api } from '../lib/api';
+import { isValidEmail, normalizeEmailInput } from '../lib/email';
 import './LoginPage.css';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const LoginPage: React.FC = () => {
   const {
@@ -167,18 +166,18 @@ const LoginPage: React.FC = () => {
   const handleForgotRequest = async () => {
     setFormError('');
     setFormSuccess('');
-    const trimmed = email.trim();
-    if (!trimmed) {
+    const normalized = normalizeEmailInput(email);
+    if (!normalized) {
       setFormError('Enter the email address for your account.');
       return;
     }
-    if (!EMAIL_RE.test(trimmed)) {
+    if (!isValidEmail(normalized)) {
       setFormError('Enter a valid email address.');
       return;
     }
     setSubmitting(true);
     try {
-      const res = await api.post('/auth/password-reset/', { email: trimmed });
+      const res = await api.post('/auth/password-reset/', { email: normalized });
       const data = res.data || {};
       if (data.uid && data.token) {
         // Dev fallback when SMTP is not configured — continue on-page.
@@ -261,6 +260,16 @@ const LoginPage: React.FC = () => {
       return;
     }
 
+    const normalizedEmail = normalizeEmailInput(email);
+    if (!normalizedEmail) {
+      setFormError('Enter the email address for your account.');
+      return;
+    }
+    if (!isValidEmail(normalizedEmail)) {
+      setFormError('Enter a valid email address.');
+      return;
+    }
+
     setSubmitting(true);
     setProgress(5);
     setProgressLabel('Starting sign-in...');
@@ -287,12 +296,12 @@ const LoginPage: React.FC = () => {
         }
         await loginWithOrganisation(
           orgCode,
-          email,
+          normalizedEmail,
           password,
           (percent, label) => bumpProgress(percent, label),
         );
       } else {
-        await register({ email, password, full_name: fullName, company_name: companyName });
+        await register({ email: normalizedEmail, password, full_name: fullName, company_name: companyName });
         toast.success('Account created successfully!');
       }
       clearProgress();
@@ -450,7 +459,9 @@ const LoginPage: React.FC = () => {
                     id="zs-email"
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    onChange={(e) => setEmail(normalizeEmailInput(e.target.value))}
                     placeholder="you@company.com"
                     required
                     autoComplete="username"

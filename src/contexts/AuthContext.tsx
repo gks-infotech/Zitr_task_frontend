@@ -619,7 +619,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isErpIntegrated) {
       throw new Error('Use company schema login for Zitr Task.');
     }
-    const res = await api.post('/auth/login/', { email, password });
+    const res = await api.post('/auth/login/', { email: email.trim().toLowerCase(), password });
     const access = res.data?.access;
     const refresh = res.data?.refresh;
     if (!access || !refresh) {

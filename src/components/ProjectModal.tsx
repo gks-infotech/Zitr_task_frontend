@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useUsersQuery } from '../hooks/useUsersQuery';
 import { useOrgFormatters } from '../hooks/useOrgFormatters';
 import { useUserProjectDefaults } from '../hooks/useUserProjectDefaults';
+import { isValidEmail, normalizeEmailInput } from '../lib/email';
 
 interface ProjectModalProps {
   isOpen: boolean;
@@ -715,7 +716,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onS
         priorityTouchedRef.current = true; // edit mode — keep stored project priority
         setFormData({
           name: projectData.name || '', code: projectData.code || '', client_name: projectData.client_name || '',
-          client_contact_person: projectData.client_contact_person || '', client_email: projectData.client_email || '',
+          client_contact_person: projectData.client_contact_person || '', client_email: normalizeEmailInput(projectData.client_email || ''),
           client_phone: projectData.client_phone || '', alternate_client_phone: projectData.alternate_client_phone || '',
           client_address: projectData.client_address || '', project_location: projectData.project_location || '',
           product_type: projectData.product_type || '', work_model: projectData.work_model || 'task_based', workflow_template: projectData.workflow_template || '',
@@ -774,6 +775,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onS
     let { name, value } = e.target;
     if (name === 'priority') {
       priorityTouchedRef.current = true;
+    }
+    if (name === 'client_email') {
+      value = normalizeEmailInput(value);
     }
 
     setFormData(prev => {
@@ -844,7 +848,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({ isOpen, onClose, onS
     if (!formData.planned_start_date) newErrors.planned_start_date = 'Start Date is required';
     if (!formData.planned_end_date) newErrors.planned_end_date = 'End Date is required';
 
-    if (formData.client_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.client_email)) {
+    if (formData.client_email && !isValidEmail(formData.client_email)) {
       newErrors.client_email = 'Invalid email format';
     }
 

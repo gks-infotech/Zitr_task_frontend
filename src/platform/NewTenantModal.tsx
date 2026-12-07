@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { isValidEmail, normalizeEmailInput } from '../lib/email';
 import { checkSubdomain, createPlatformTenant } from './platformApi';
 
 type Props = {
@@ -46,13 +47,18 @@ const NewTenantModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError('');
+    const email = normalizeEmailInput(adminEmail);
+    if (email && !isValidEmail(email)) {
+      setError('Enter a valid admin email.');
+      return;
+    }
+    setSaving(true);
     try {
       await createPlatformTenant({
         name: name.trim(),
         subdomain: subdomain.trim(),
-        admin_email: adminEmail.trim() || undefined,
+        admin_email: email || undefined,
         admin_password: adminPassword || undefined,
         admin_name: name.trim(),
       });
@@ -88,7 +94,13 @@ const NewTenantModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
           </label>
           <label>
             Admin email (optional)
-            <input type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+            <input
+              type="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(normalizeEmailInput(e.target.value))}
+            />
           </label>
           <label>
             Admin password (optional)
