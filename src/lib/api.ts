@@ -34,16 +34,25 @@ api.interceptors.request.use((config) => {
   if (branchId) {
     config.headers['X-Branch-Id'] = branchId;
   }
-  // Prefer live subdomain over stale localStorage / default "club" fallback.
-  // Wrong X-Tenant-Schema after a revert/reload was causing tenant resolve failures.
+  // Prefer explicit schema for the current host (e.g. ?org=amar_pvt_ltd on
+  // amarpvtltd.<domain>), while still resetting stale localStorage when switching
+  // to a different tenant subdomain.
+  const currentHost = (
+    typeof window !== 'undefined' && window.location.hostname.includes('.')
+      ? window.location.hostname
+      : ''
+  ).trim().toLowerCase().split(':')[0];
+  const storedHost = (localStorage.getItem('tenant_host') || '').trim().toLowerCase().split(':')[0];
   const hostSchema = (() => {
     if (typeof window === 'undefined') return '';
     const slug = tenantSlugFromHost(window.location.hostname);
     return slug ? slug.replace(/-/g, '_') : '';
   })();
   const storedSchema = (localStorage.getItem('tenant_schema') || '').trim();
+  const sameHost = Boolean(currentHost && storedHost && currentHost === storedHost);
   const tenantSchema = (
-    hostSchema
+    (sameHost && storedSchema ? storedSchema : '')
+    || hostSchema
     || storedSchema
     || STANDALONE_SCHEMA_NAME
     || ''
@@ -51,7 +60,7 @@ api.interceptors.request.use((config) => {
   if (!isErpIntegrated && tenantSchema) {
     config.headers['X-Tenant-Schema'] = tenantSchema;
     try {
-      if (hostSchema && hostSchema !== storedSchema) {
+      if (hostSchema && !sameHost && hostSchema !== storedSchema) {
         localStorage.setItem('tenant_schema', hostSchema);
       }
     } catch {
@@ -59,13 +68,7 @@ api.interceptors.request.use((config) => {
     }
   }
   // Help backend resolve Domain → Client when schema header is missing/stale.
-  const tenantHost = (
-    (typeof window !== 'undefined' && window.location.hostname.includes('.')
-      ? window.location.hostname
-      : '')
-    || localStorage.getItem('tenant_host')
-    || ''
-  ).trim().toLowerCase().split(':')[0];
+  const tenantHost = (currentHost || storedHost || '').trim().toLowerCase().split(':')[0];
   if (!isErpIntegrated && tenantHost && tenantHost !== 'localhost' && tenantHost !== '127.0.0.1') {
     config.headers['X-Tenant-Host'] = tenantHost;
     try {
@@ -108,7 +111,20 @@ async function refreshAccessToken(): Promise<string> {
       return access as string;
     }
 
-    const res = await axios.post(`${BASE_URL}/auth/refresh/`, { refresh });
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const tenantSchema = (localStorage.getItem('tenant_schema') || '').trim();
+    const tenantHost = (
+      (typeof window !== 'undefined' && window.location.hostname.includes('.')
+        ? window.location.hostname
+        : '')
+      || localStorage.getItem('tenant_host')
+      || ''
+    ).trim().toLowerCase().split(':')[0];
+    if (tenantSchema) headers['X-Tenant-Schema'] = tenantSchema;
+    if (tenantHost && tenantHost !== 'localhost' && tenantHost !== '127.0.0.1') {
+      headers['X-Tenant-Host'] = tenantHost;
+    }
+    const res = await axios.post(`${BASE_URL}/auth/refresh/`, { refresh }, { headers });
     const { access, refresh: nextRefresh } = res.data;
     localStorage.setItem('access_token', access);
     if (nextRefresh) localStorage.setItem('refresh_token', nextRefresh);
